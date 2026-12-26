@@ -1,0 +1,23 @@
+#include <winver.h>
+101 RCDATA "aislopclient.dll"
+102 RCDATA "client.jar"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "Aislopclient injector for Minecraft 1.21.11"
+      VALUE "ProductName", "Aislopclient"
+      VALUE "FileVersion", "1.0.0"
+      VALUE "OriginalFilename", "Aislopclient.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
