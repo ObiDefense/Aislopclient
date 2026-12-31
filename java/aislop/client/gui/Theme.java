@@ -13,6 +13,7 @@ final class Theme {
     static final int TEXT = 0xFFDDDDDD;
     static final int MUTED = 0xFF999999;
     static final int ACCENT = 0xFFB4E64C;
+    static final int ACCENT_DIM = 0xFF34402A;
     static final int ON_ACCENT = 0xFF141414;
 
     private Theme() {}

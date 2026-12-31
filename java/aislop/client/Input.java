@@ -90,12 +90,20 @@ final class Input {
         } else if (action == GLFW_RELEASE) {
             gameKeys.remove(key);
         }
-        if (gameKey != null) gameKey.invoke(win, key, scancode, action, mods);
+        passKey(key, scancode, action, mods);
 
         if (key == OPEN_KEY && action == GLFW_RELEASE && openKeyTapped) {
             openKeyTapped = false;
             open();
         }
+    }
+
+    private void passKey(int key, int scancode, int action, int mods) {
+        if (gameKey != null) GameKey.deliver(() -> gameKey.invoke(window, key, scancode, action, mods));
+    }
+
+    private void passButton(int button, int action, int mods) {
+        if (gameMouse != null) GameKey.deliver(() -> gameMouse.invoke(window, button, action, mods));
     }
 
     private void character(long win, int codepoint) {
@@ -121,7 +129,7 @@ final class Input {
         if (action == GLFW_RELEASE && guiButtons.remove(button)) return;
         if (action == GLFW_PRESS) gameButtons.add(button);
         else gameButtons.remove(button);
-        if (gameMouse != null) gameMouse.invoke(win, button, action, mods);
+        passButton(button, action, mods);
     }
 
     private void cursor(long win, double x, double y) {
@@ -137,14 +145,10 @@ final class Input {
 
     private void open() {
         // Otherwise the player would keep walking or mining with the keys held right now.
-        gameKeys.forEach((key, scancode) -> {
-            if (gameKey != null) gameKey.invoke(window, key, scancode, GLFW_RELEASE, 0);
-        });
+        gameKeys.forEach((key, scancode) -> passKey(key, scancode, GLFW_RELEASE, 0));
         guiKeys.addAll(gameKeys.keySet());
         gameKeys.clear();
-        for (int button : gameButtons) {
-            if (gameMouse != null) gameMouse.invoke(window, button, GLFW_RELEASE, 0);
-        }
+        for (int button : gameButtons) passButton(button, GLFW_RELEASE, 0);
         guiButtons.addAll(gameButtons);
         gameButtons.clear();
 

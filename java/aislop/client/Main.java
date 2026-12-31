@@ -22,6 +22,10 @@ public final class Main {
         return GLFW.getLibrary().getFunctionAddress(function);
     }
 
+    static boolean isGuiOpen() {
+        return gui != null && gui.isOpen();
+    }
+
     /**
      * Runs on the render thread right before the game presents a frame.
      *

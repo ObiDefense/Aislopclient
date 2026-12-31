@@ -16,7 +16,7 @@ import org.lwjgl.system.MemoryUtil;
 /** All text styles baked into one texture, at the exact pixel size they are drawn. */
 final class FontAtlas {
     private static final int FIRST = 32, COUNT = 224; // Latin-1
-    private static final int SIZE = 1024;
+    private static final int SIZE = 2048;
 
     /** Per glyph: u0 v0 u1 v1 x0 y0 x1 y1 advance. */
     private final float[][] glyphs = new float[TextStyle.values().length][COUNT * 9];

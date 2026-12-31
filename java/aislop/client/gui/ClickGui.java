@@ -7,6 +7,7 @@ import aislop.client.module.Category;
 import aislop.client.module.Module;
 import aislop.client.module.ModuleManager;
 import aislop.client.module.Slider;
+import aislop.client.module.Toggle;
 import aislop.client.render.Renderer;
 import aislop.client.render.TextStyle;
 import java.io.IOException;
@@ -25,9 +26,10 @@ public final class ClickGui {
 
     private static final float WIDTH = 600, HEIGHT = 372, RADIUS = 10;
     private static final float HEADER = 46, TABS = 38, FOOTER = 32;
-    private static final float PAD = 14, GAP = 8, CARD = 42;
-    /** From here down, a card with a slider takes clicks for the slider instead of the switch. */
-    private static final float SLIDER_TOP = 25;
+    private static final float PAD = 14, GAP = 8, CARD = 54;
+    /** From here down, a card with settings takes clicks for those instead of the switch. */
+    private static final float SETTINGS_TOP = 28;
+    private static final float CHIP = 18, CHIP_PAD = 7, CHIP_GAP = 6;
     private static final int COLUMNS = 2;
     private static final int VISIBLE_ROWS = (int) ((HEIGHT - HEADER - TABS - FOOTER - PAD + GAP) / (CARD + GAP));
     private static final float NOTICE_SECONDS = 7;
@@ -40,6 +42,8 @@ public final class ClickGui {
     private float fade, age;
     private long lastFrame = System.nanoTime();
 
+    /** The one last drawn with, for measuring text outside of drawing. */
+    private Renderer renderer;
     private float scale = 1, screenW, screenH;
     private float mousePixelX, mousePixelY;
     private float x, y;
@@ -87,6 +91,7 @@ public final class ClickGui {
     // ---- drawing ----
 
     public void render(Renderer r) {
+        renderer = r;
         long now = System.nanoTime();
         float seconds = Math.min(0.1f, (now - lastFrame) / 1e9f);
         lastFrame = now;
@@ -178,7 +183,7 @@ public final class ClickGui {
             Module module = modules.get(i);
             float left = cardLeft(i) + slide, top = cardTop(i);
             Slider slider = module.slider;
-            float middle = top + (slider == null ? CARD / 2 : 16);
+            float middle = top + (slider == null && module.toggles().isEmpty() ? CARD / 2 : 17);
             boolean on = module.isEnabled();
             r.rect(left, top, cardWidth(), CARD, 6, Theme.fade(i == under ? Theme.CARD_HOVER : Theme.CARD, shown));
             r.text(TextStyle.BODY, module.name, left + PAD, middle, Theme.fade(on ? Theme.ACCENT : Theme.TEXT, shown));
@@ -187,10 +192,19 @@ public final class ClickGui {
             r.text(TextStyle.BODY, note, left + PAD + r.textWidth(TextStyle.BODY, module.name) + 10, middle,
                     Theme.fade(Theme.MUTED, shown));
             if (slider != null) {
-                float track = top + CARD - 10, filled = trackWidth() * slider.fraction();
+                float track = top + CARD - 15, filled = trackWidth() * slider.fraction();
                 r.rect(left + PAD, track, trackWidth(), 3, 1.5f, Theme.fade(Theme.SWITCH_OFF, shown));
                 r.rect(left + PAD, track, filled, 3, 1.5f, Theme.fade(Theme.ACCENT, shown));
                 r.rect(left + PAD + filled - 5, track - 3.5f, 10, 10, 5, Theme.fade(Theme.TEXT, shown));
+            }
+            float chip = left + PAD;
+            for (Toggle toggle : module.toggles()) {
+                float width = chipWidth(r, toggle), chipTop = top + SETTINGS_TOP + 1;
+                r.rect(chip, chipTop, width, CHIP, 5,
+                        Theme.fade(toggle.on() ? Theme.ACCENT_DIM : Theme.SWITCH_OFF, shown));
+                r.text(TextStyle.SMALL, toggle.name, chip + CHIP_PAD, chipTop + CHIP / 2,
+                        Theme.fade(toggle.on() ? Theme.ACCENT : Theme.MUTED, shown));
+                chip += width + CHIP_GAP;
             }
             float knob = left + cardWidth() - PAD - 30;
             r.rect(knob, middle - 8, 30, 16, 8, Theme.fade(on ? Theme.ACCENT : Theme.SWITCH_OFF, shown));
@@ -222,11 +236,16 @@ public final class ClickGui {
         }
         int clicked = moduleAt(mx, my);
         if (clicked < 0) return;
-        if (modules().get(clicked).slider != null && my >= cardTop(clicked) + SLIDER_TOP) {
+        Module module = modules().get(clicked);
+        boolean onSettings = my >= cardTop(clicked) + SETTINGS_TOP;
+        if (onSettings && module.slider != null) {
             sliding = clicked;
             slide();
+        } else if (onSettings && !module.toggles().isEmpty()) {
+            Toggle toggle = toggleAt(module, mx - cardLeft(clicked) - PAD);
+            if (toggle != null) toggle.set(!toggle.on());
         } else {
-            modules().get(clicked).toggle();
+            module.toggle();
         }
     }
 
@@ -297,11 +316,29 @@ public final class ClickGui {
         return -1;
     }
 
-    // ---- remembered position, tab and sliders ----
+    private static float chipWidth(Renderer r, Toggle toggle) {
+        return r.textWidth(TextStyle.SMALL, toggle.name) + 2 * CHIP_PAD;
+    }
+
+    /** The setting at this distance from where the card's settings start, or null between two. */
+    private Toggle toggleAt(Module module, float offset) {
+        for (Toggle toggle : module.toggles()) {
+            float width = chipWidth(renderer, toggle);
+            if (offset >= 0 && offset < width) return toggle;
+            offset -= width + CHIP_GAP;
+        }
+        return null;
+    }
+
+    // ---- remembered position, tab and settings ----
 
     private static Path file() {
         String appData = System.getenv("APPDATA");
         return Path.of(appData != null ? appData : System.getProperty("user.home"), Main.NAME, "gui.properties");
+    }
+
+    private static String key(Module module, Toggle toggle) {
+        return "toggle." + module.name + "." + toggle.name;
     }
 
     private void place() {
@@ -314,6 +351,10 @@ public final class ClickGui {
             for (Module module : ModuleManager.all()) {
                 String value = saved.getProperty("slider." + module.name);
                 if (module.slider != null && value != null) module.slider.set(Float.parseFloat(value));
+                for (Toggle toggle : module.toggles()) {
+                    value = saved.getProperty(key(module, toggle));
+                    if (value != null) toggle.set(Boolean.parseBoolean(value));
+                }
             }
             float savedX = Float.parseFloat(saved.getProperty("x"));
             float savedY = Float.parseFloat(saved.getProperty("y"));
@@ -337,6 +378,9 @@ public final class ClickGui {
         for (Module module : ModuleManager.all()) {
             if (module.slider != null) {
                 out.setProperty("slider." + module.name, Float.toString(module.slider.get()));
+            }
+            for (Toggle toggle : module.toggles()) {
+                out.setProperty(key(module, toggle), Boolean.toString(toggle.on()));
             }
         }
         try {

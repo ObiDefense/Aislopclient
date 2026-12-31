@@ -1,5 +1,6 @@
 package aislop.client.module;
 
+import aislop.client.module.combat.Triggerbot;
 import aislop.client.module.movement.Speed;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,6 +10,7 @@ public final class ModuleManager {
 
     static {
         add(new Speed());
+        add(new Triggerbot()); // after the movement modules, so that it sees where they send the player
     }
 
     private ModuleManager() {}
